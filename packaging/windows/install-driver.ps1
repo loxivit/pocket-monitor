@@ -2,7 +2,8 @@
 #   -Check    only look: exit code 0 if the driver works and has our settings
 #   -DryRun   everything that needs no admin, in -Dir; Windows isn't changed (used by the tests)
 #   -Build    pretend to be this Windows build (used by the tests)
-param([switch]$Check, [switch]$DryRun, [string]$Dir, [int]$Build = [Environment]::OSVersion.Version.Build)
+#   -Elevated set by the script itself when it asks for admin, so it asks only once
+param([switch]$Check, [switch]$DryRun, [switch]$Elevated, [string]$Dir, [int]$Build = [Environment]::OSVersion.Version.Build)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $hwid = 'Root\MttVDD'
@@ -29,9 +30,15 @@ function Test-Settings { (Test-Path $settings) -and (Get-FileHash $settings).Has
 
 if ($Check) { if ((Test-Works (Get-Vdd)) -and (Test-Settings)) { exit 0 } else { exit 1 } }
 
-$admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')
+# By ID, not by name: other languages call the group something else (Administratoren), and then this is never true.
+$admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $admin -and -not $DryRun) {
-    try { Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"" }
+    if ($Elevated) {
+        Write-Host '  Windows did not give admin rights, so the driver was not installed.' -ForegroundColor Red
+        Read-Host '  Copy this text if you need help, then press Enter'
+        exit
+    }
+    try { Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Elevated" }
     catch { Write-Host '  Windows did not get the admin approval.' }
     exit
 }

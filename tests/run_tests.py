@@ -918,6 +918,31 @@ def test_driver_installer():
             assert f.read() == "someone else's"
 
 
+def test_driver_installer_asks_once():
+    """Without admin it opens itself again as admin once, never over and over (that filled a user's memory)."""
+    if not host.IS_WIN:
+        return "Windows only"
+    import vdd
+    if vdd.is_admin():
+        return "skipped, runs as admin"  # it would really install
+    ps1 = os.path.join(ROOT, "packaging", "windows", "install-driver.ps1")
+    with open(ps1, encoding="utf-8") as f:
+        assert "IsInRole('" not in f.read(), "group names are translated: German Windows has Administratoren"
+    # Start-Process only runs the script again in here: still no admin, like a Windows that won't give it
+    fake = """$global:n = 0
+        function Read-Host { }
+        function Start-Process { param($File, $Verb, [switch]$Wait, $ArgumentList)
+            $global:n++
+            if ($global:n -gt 3) { [Environment]::Exit(9) }
+            if ($ArgumentList -match '-Elevated') { & $ps1 -Elevated } else { & $ps1 } }
+        & $ps1
+        Write-Output "opened $global:n" """
+    r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+                        "$ps1 = '" + ps1.replace("'", "''") + "'\n" + fake],
+                       capture_output=True, text=True, errors="replace", timeout=60)
+    assert r.returncode == 0 and "opened 1" in r.stdout, (r.returncode, r.stdout, r.stderr)
+
+
 def test_deck_editor_buttons():
     """The editor understands every default button, and changing one keeps what was chosen by hand."""
     import copy

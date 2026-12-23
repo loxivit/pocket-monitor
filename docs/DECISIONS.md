@@ -209,6 +209,13 @@ Each was reproduced before fixing, and has a test unless noted:
   the screen (or no longer does), and otherwise reports an error.
 - Older tasks are replaced at the next start (one admin prompt).
 
+### The driver installer opened PowerShell without end, 23 Dec
+- **Reported by a user of 1.0.0:** at the driver step, PowerShell windows kept opening until the memory was full.
+- **Cause:** `install-driver.ps1` asked whether it was admin by the group's English name, `Administrators`. Windows translates
+  that name (German: `Administratoren`), so there the answer was always no, and it opened itself again as admin, without end.
+- **Now:** it asks by the group's fixed ID, which works in every language, and `-Elevated` makes it open itself only once whatever
+  the answer. Test: `driver_installer_asks_once`. Not yet run on a Windows in another language, and the user's language isn't known.
+
 ### Windows 10 needs an older display driver, 22 Dec
 - **Found by a friend on Windows 10:** everything installed, but Windows had only one screen ("Your PC can't project").
   The driver project's issue 486 describes it: Windows 10 rejects this driver when its version number is 21 or higher. Theirs is
