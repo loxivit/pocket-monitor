@@ -1,0 +1,33 @@
+# old full copies from before git (keep on disk, not in history)
+builds/
+dist/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 3DS build products (the finished .3dsx IS kept, so nobody needs the toolchain to run it)
+client/build/
+client/*.elf
+client/*.smdh
+
+# personal or per-machine files: never commit
+pairing.json
+settings.json
+state.json
+log.txt
+*.log
+*.log.old
+fake_client_identity.json
+host/deck.json
+host/icons/
+/test.png
+tests/linux/last-frame.png
+
+# exe build
+host/build/
+host/dist/
+host/*.spec
+host/icon.ico

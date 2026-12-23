@@ -1,0 +1,76 @@
+POCKET MONITOR - turn a 3DS into a second Windows monitor
+=========================================================
+
+Top screen = a real extra monitor (drag windows onto it).
+Bottom screen = touchpad for it, or a stream deck (press R to switch).
+
+YOU NEED
+  - Any 3DS or 2DS. New 3DS / New 3DS XL / New 2DS XL: smooth 30 fps.
+    Original 3DS / 3DS XL / 2DS: works too, in a lighter video mode (about 20 fps,
+    softer picture), picked automatically.
+  - Custom firmware (Luma3DS) with the Homebrew Launcher. Not set up yet?
+    Follow https://3ds.hacks.guide first.
+  - Windows 10 or 11, and the 3DS on the same Wi-Fi as the PC.
+  - Any browser: the buttons use your default browser (Firefox, Chrome, Edge, Brave,
+    Opera, Vivaldi...). Picture-in-Picture is Firefox only.
+
+
+STEP 1 - Install Pocket Monitor
+  1. Unzip this folder anywhere (e.g. Downloads).
+  2. Double-click install.bat. It installs everything: Python, the Virtual Display
+     Driver (the extra monitor, set to the 3DS size), and the app, then starts it.
+  3. Windows asks for admin (twice): Yes. If it asks "Would you like to install this
+     device software?" (SignPath Foundation): Install. That's the extra monitor.
+     If the firewall asks about Python: Allow on Private networks.
+  4. A 3DS icon appears by the clock (click the ^ arrow if hidden).
+
+  If the extra monitor couldn't be installed (the installer says NOT FINISHED):
+  1. Download VirtualDriverControl-...-x64.exe from
+     https://github.com/VirtualDrivers/Virtual-Display-Driver/releases
+  2. Open it and install the driver from there.
+  3. Quit Pocket Monitor (right-click its icon) and run install.bat again.
+
+STEP 2 - Put the app on the 3DS
+  1. The installer opens a folder with 3ds-monitor.3dsx in it.
+  2. Copy it to the 3DS SD card, into the  3ds  folder  (sdmc:/3ds/).
+  3. On the 3DS: Homebrew Launcher -> Pocket Monitor.
+
+STEP 3 - First connection
+  1. The 3DS finds the PC by itself.
+  2. The PC shows a 4-digit PIN (notification + tray menu); type it on the 3DS.
+     Only needed once.
+  3. No picture on the 3DS? Press Win+P on the PC and choose Extend.
+  4. Windows Settings -> System -> Display: put the new 800x480 screen next to your
+     main monitor, set it to 100% scale and "Extend these displays".
+
+
+USING IT
+  Bottom screen                R = touchpad <-> stream deck
+  Circle pad                   move the mouse anywhere on the PC
+  C-stick (New models)         scroll
+  Touch (touchpad)             move the mouse on the 3DS screen, hold + move = drag
+  A / L                        left / right click
+  D-pad up/down                scroll
+  D-pad left/right             arrow keys (seek on YouTube)
+  X                            YouTube fullscreen
+  Y                            play / pause
+  B                            browser back
+  SELECT                       pull the window you're using onto the 3DS screen
+  START                        quit (HOME is switched off while the app runs)
+
+  Stream deck: YouTube/Hulu open straight onto the 3DS screen, play/pause/next,
+  volume (only the browser's), now playing, and a More page (Task Manager,
+  Desktop, Alt+Tab, Picture-in-Picture, colours...).
+
+  Tray menu (right-click the 3DS icon): frame rate, start with Windows,
+  edit the stream deck (click a button to change it), battery saver, paired 3DS, log.
+
+
+IF SOMETHING'S WRONG
+  - 3DS never finds the PC: put the PC's IP address in a text file on the SD card:
+    sdmc:/3ds/3dsmonitor/host.txt   (just the address, e.g. 192.168.1.20)
+  - Black screen / stuck: tray menu -> Open log, and post the last lines at
+    https://github.com/loxivit/pocket-monitor/issues
+  - Stutters or lags: move the 3DS closer to the router. In the router's settings, try
+    2.4 GHz channel 1, 6 or 11. Tray menu -> Frame rate 30.
+  - Remove everything: uninstall.bat

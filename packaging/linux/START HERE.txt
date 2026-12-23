@@ -1,0 +1,46 @@
+POCKET MONITOR for Linux (KDE Plasma) - turn a 3DS into a second monitor
+========================================================================
+BETA: built for and tested against Bazzite (KDE Plasma 6, Wayland, Nvidia).
+
+YOU NEED
+  - Any 3DS or 2DS with Luma3DS + Homebrew Launcher. The original 3DS / 3DS XL / 2DS
+    runs in a lighter video mode (about 20 fps, softer picture), picked automatically.
+    (https://3ds.hacks.guide), on the same Wi-Fi as the PC.
+  - Ubuntu, Kubuntu or Debian only: first run  sudo apt install python3-venv
+  - KDE Plasma on Wayland (Bazzite's default). Internet for the first install.
+
+STEP 1 - Install (once)
+  1. Unzip this folder anywhere.
+  2. Right-click inside the folder -> Open Terminal Here, type:   bash install.sh
+  3. Wait a few minutes, then answer Y to start it.
+     Afterwards it's in the app menu as "Pocket Monitor".
+
+STEP 2 - Put the app on the 3DS
+  Copy 3ds/3ds-monitor.3dsx to the SD card into  sdmc:/3ds/
+  On the 3DS: Homebrew Launcher -> Pocket Monitor.
+
+STEP 3 - Connect
+  1. Start "Pocket Monitor" on the PC: a little 3DS icon appears in the tray by the clock.
+  2. Open the app on the 3DS. A notification (and the tray menu) shows a 4-digit PIN:
+     type it on the 3DS (first time only).
+  3. KDE pops up asking to share the screen:
+       pick "New Virtual Output", allow remote control, click Share.
+  4. The 3DS now shows a new screen to the right of your monitors. Drag windows
+     onto it, or use the stream deck (R on the 3DS).
+
+WHAT TO EXPECT ON LINUX
+  - KDE makes the virtual screen 1920x1080; the app scales it to 240% so text is
+    readable on the 3DS. Thin black bars top and bottom are normal.
+  - The KDE popup may come back each time the 3DS connects.
+  - Buttons open your default browser. Play/pause, seek, now playing and
+    browser-only volume work with Brave/Chrome/Firefox. Picture-in-Picture: Firefox only.
+  - Right-click the tray icon for settings: streaming on/off, frame rate, battery
+    saver, click sound, paired 3DS, start at login, log, Quit.
+    "Edit stream deck" changes the buttons: click one on the picture.
+
+IF SOMETHING'S WRONG
+  - The 3DS never finds the PC: put the PC's IP in sdmc:/3ds/3dsmonitor/host.txt
+  - Anything else: tray menu -> Open log (~/.config/3ds-monitor/log.txt) and post it at
+    https://github.com/loxivit/pocket-monitor/issues
+  - Remove: delete ~/.local/share/3ds-monitor, ~/.config/3ds-monitor and
+    ~/.local/share/applications/3ds-monitor.desktop

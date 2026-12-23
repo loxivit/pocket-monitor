@@ -1,0 +1,47 @@
+name: Something doesn't work
+description: Report a problem
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: >-
+        What did you do, what did you expect, and what happened instead? If the 3DS itself crashed, put the newest
+        file from /luma/dumps/ on the SD card in a zip and drop it here.
+    validations:
+      required: true
+  - type: dropdown
+    id: console
+    attributes:
+      label: Which console?
+      options: [New 3DS / New 3DS XL / New 2DS XL, Original 3DS / 3DS XL / 2DS]
+    validations:
+      required: true
+  - type: dropdown
+    id: pc
+    attributes:
+      label: Which system is on the PC?
+      options: [Windows 11, Windows 10, Linux with KDE Plasma, Other Linux]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which version of Pocket Monitor?
+      placeholder: "1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: router
+    attributes:
+      label: For stutter or lag, is it better within 2 metres of the router?
+      options: ["Yes", "No", Not tried, Not about stutter or lag]
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: >-
+        Right-click the tray icon, choose Open log, and paste the last 100 lines or so. IP addresses are removed from
+        it, but read it through first. Never post pairing.json.
+      render: text
