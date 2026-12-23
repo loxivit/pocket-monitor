@@ -9,10 +9,12 @@ beacon (a real 3DS won't find it), uses a test pattern instead of the screen, an
 replaces every mouse / keyboard / media action with a recorder. Settings go to a
 temporary folder. Needs only host/requirements.txt.
 """
+import contextlib
 import hashlib
 import hmac
 import importlib.machinery
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -593,6 +595,21 @@ def test_second_copy_is_refused():
         raise AssertionError("a second copy started on the same port")
 
 
+def test_linux_second_copy_is_refused():
+    """The Linux app started twice (seen after an update): the second one says so and closes."""
+    if host.IS_WIN:
+        return "Linux only"
+    import fcntl
+    conf = os.path.join(TMP, "twice", ".config", "3ds-monitor")
+    os.makedirs(conf)
+    with open(os.path.join(conf, "lock"), "w") as first:
+        fcntl.flock(first, fcntl.LOCK_EX)
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "linux", "3ds-monitor-linux.py")], capture_output=True,
+                           text=True, timeout=30, env={**os.environ, "HOME": os.path.join(TMP, "twice"),
+                                                       "PYTHONPATH": os.path.join(ROOT, "host")})
+    assert r.returncode == 1 and "already running" in r.stderr, (r.returncode, r.stderr[-500:])
+
+
 def test_pin_stays_for_the_other_3ds():
     """Two 3DS are pairing and the first gives up: the second one's PIN stays on screen."""
     with Running(require_pairing=True) as r:
@@ -726,6 +743,149 @@ def test_website_buttons_keep_your_changes():
     b = cfg["pages"][page][i]
     assert (b["label"], b["icon"], b["action"]) == ("Netflix", "site:netflix.com", "site:https://netflix.com"), b
     assert "sites" not in cfg["pages"]
+
+
+def test_website_buttons_keep_the_rest():
+    """The website editor leaves other buttons, pages and the 3DS's colours alone."""
+    import copy
+    import deck
+    import siteedit
+    link, more = siteedit.ENTRY["action"], {"label": "x", "icon": "@back", "action": "page:more"}
+    note, site = {"label": "Note", "icon": "N", "action": "launch:notepad"}, {"label": "A", "icon": "a", "action": "site:https://a.com"}
+
+    def links(cfg):
+        return [(p, i) for p, btns in cfg["pages"].items() for i, b in enumerate(btns) if b and b.get("action") == link]
+
+    def resave(cfg, extras=None):
+        siteedit.apply(cfg, siteedit.site_tiles(cfg), siteedit.extra_sites(cfg) if extras is None else extras)
+        return cfg
+    for page in ([None] * 11 + [more], [note] + [None] * 10 + [more], [None, site, None, note] + [None] * 7 + [more]):
+        cfg = copy.deepcopy(deck.DEFAULT_DECK)
+        cfg["pages"]["sites"] = copy.deepcopy(page)
+        cfg["pages"]["more"][0] = dict(siteedit.ENTRY)
+        before = copy.deepcopy(cfg)
+        assert resave(cfg) == before, "saving without edits changed something"
+    resave(cfg, [("A", "https://a.com"), ("B", "b.com")])
+    assert [b and b["label"] for b in cfg["pages"]["sites"]] == ["B", "A", None, "Note"] + [None] * 7 + ["x"]
+    resave(cfg, [])
+    assert cfg["pages"]["sites"] == [None] * 3 + [note] + [None] * 7 + [more] and links(cfg)
+    try:
+        resave(cfg, [(str(i), f"{i}.com") for i in range(11)])
+        raise AssertionError("11 sites fitted next to another button")
+    except ValueError:
+        pass
+
+    cfg = copy.deepcopy(deck.DEFAULT_DECK)  # the More page was deleted in the deck editor
+    del cfg["pages"]["more"]
+    cfg["pages"]["main"] = [None if b.get("action") == "page:more" else b for b in cfg["pages"]["main"]]
+    resave(cfg, [("B", "b.com")])
+    assert len(links(cfg)) == 1 and links(cfg)[0][0] == "main", links(cfg)
+    assert cfg["pages"]["sites"][-1]["action"] == "page:main"
+    resave(cfg, [])
+    assert not links(cfg) and "sites" not in cfg["pages"]
+    cfg["pages"]["main"] = [note] * 12
+    before = copy.deepcopy(cfg)
+    try:
+        resave(cfg, [("B", "b.com")])
+        raise AssertionError("no room for the link, but it was saved")
+    except ValueError:
+        assert cfg == before
+
+    try:
+        import tkinter as tk
+        tk.Tk().destroy()
+    except Exception as e:
+        return f"window not tested: {e}"
+    path = os.path.join(tempfile.mkdtemp(dir=TMP), "deck.json")
+    deck.load_deck(path)
+
+    def use(root):  # what happens while the window is open: a colour is picked on the 3DS, then Save
+        deck.save_theme(path, {**deck.DEFAULT_THEME, "color1": "#ff0000"})
+        bar = [w for w in root.winfo_children() if isinstance(w, tk.Frame)][-1]
+        next(w for w in bar.winfo_children() if w.cget("text") == "Save").invoke()
+    real, tk.Tk.mainloop = tk.Tk.mainloop, use
+    saved = []
+    try:
+        siteedit.open_dialog(path, on_saved=lambda: saved.append(1))
+    finally:
+        tk.Tk.mainloop = real
+    assert saved and deck.load_deck(path)["theme"]["color1"] == "#ff0000"
+
+
+def test_titles_in_other_alphabets():
+    """Titles use a font that has their characters; what no font has is left out, not drawn as a box."""
+    import deck
+    assert deck._readable(tuple(deck.LABEL_FONTS), "Plain title")[1] == "Plain title"
+    found = []
+    for name, text in (("Japanese", "ポケモン 第1話"), ("Korean", "한국어 노래"), ("Chinese", "中文视频"), ("emoji", "🎵🎮")):
+        names, shown = deck._readable(tuple(deck.LABEL_FONTS), text)
+        ok = shown == text and all(c == " " or deck._has_glyph(deck.font(names, 8), c) for c in text)
+        assert ok or not host.IS_WIN, (name, shown)
+        found.append(f"{name} {'ok' if ok else 'no font here'}")
+    usual = tuple(deck.LABEL_FONTS)
+    if not deck._has_glyph(deck.font(usual, 8), "🎵"):
+        assert deck._readable(usual, "Mixed 🎵\ufe0f title") == (usual, "Mixed title")
+    if not host.IS_WIN:  # other systems keep their fonts in other folders
+        real, deck._FONT_DIRS = deck._FONT_DIRS, ["/nowhere"]
+        deck._font_cache.clear(), deck._readable.cache_clear()
+        try:
+            for ch in "\u2328\u2605":
+                f = deck.symbol_font(ch, 40)
+                assert f and deck._has_glyph(f, ch), f"no {ch} without the usual font folders"
+        finally:
+            deck._FONT_DIRS = real
+            deck._font_cache.clear(), deck._readable.cache_clear()
+    return ", ".join(found)
+
+
+def test_screen_left_on_is_switched_off():
+    """The PC lost power while the 3DS was connected: at the next start the extra screen goes off."""
+    if not host.IS_WIN:
+        return "Windows only"
+    did, real = [], sys.modules.get("vdd")
+    try:
+        for mode, on, want in (("connected", True, [False]), ("connected", False, []), ("off", True, [])):
+            did.clear()
+            sys.modules["vdd"] = types.SimpleNamespace(is_on=lambda: on, set_enabled=did.append)
+            with Running(vdd=mode, test_pattern=False):
+                assert did == want, (mode, on, did)
+    finally:
+        sys.modules.pop("vdd")
+        if real:
+            sys.modules["vdd"] = real
+
+
+def test_uninstaller():
+    """It cleans the user's own folders before asking for admin, and says so if something stays."""
+    if not host.IS_WIN:
+        return "Windows only"
+    with open(os.path.join(ROOT, "packaging", "windows", "uninstall.bat"), encoding="ascii") as f:
+        bat = f.read()
+    # every command that reaches outside the two folders becomes a note in calls.txt
+    bat = re.sub(r"(?m)^(if [^\n(]*? )?(powershell|schtasks|reg|choice|pause|net)\b", r'\1call "%~dp0stub.bat" \2', bat)
+    for line in bat.splitlines():
+        assert "stub.bat" in line or not re.search(r"^(?!rem|echo|title).*\b(powershell|schtasks|reg|choice|net) ", line), line
+    for tasks_there, locked in ((True, False), (False, False), (True, True)):
+        d = tempfile.mkdtemp(dir=TMP)
+        app = os.path.join(d, "Local", "Programs", "3DS Monitor", "app")
+        os.makedirs(app), os.makedirs(os.path.join(d, "Roaming", "3DS Monitor"))
+        with open(os.path.join(d, "stub.bat"), "w") as f:
+            f.write('@echo off\n>>"%~dp0calls.txt" echo %1 %2 %3 %4\nif exist "%LOCALAPPDATA%\\Programs\\3DS Monitor" (>>"%~dp0calls.txt" echo   app still there)\n'
+                    'if "%1"=="choice" exit /b 2\n'
+                    f'if "%1 %2"=="schtasks /query" exit /b {0 if tasks_there else 1}\nexit /b 0\n')
+        with open(os.path.join(d, "uninstall.bat"), "w") as f:
+            f.write(bat)
+        hold = open(os.path.join(app, "x"), "w") if locked else None
+        env = {**os.environ, "LOCALAPPDATA": os.path.join(d, "Local"), "APPDATA": os.path.join(d, "Roaming")}
+        out = subprocess.run(["cmd", "/c", os.path.join(d, "uninstall.bat")], env=env, capture_output=True, text=True,
+                             stdin=subprocess.DEVNULL, timeout=30).stdout
+        if hold:
+            hold.close()
+        with open(os.path.join(d, "calls.txt")) as f:
+            calls = f.read()
+        assert os.path.exists(app) == locked and os.path.exists(os.path.join(d, "Roaming", "3DS Monitor"))
+        assert "reg delete" in calls and "\nschtasks /delete" not in calls, calls  # deleting tasks is the admin's part
+        assert ("Removed." in out) == (not locked and not tasks_there), out  # the stub never really deletes the tasks
 
 
 def test_driver_installer():
@@ -956,9 +1116,9 @@ def test_desktop_button_brings_windows_back():
         p.kill()
 
 
-def test_linux_screen_share_refused():
-    """Cancel in KDE's popup: the next connection asks again instead of crashing.
-    The Desktop button uses KDE's own command; as keys only if that fails."""
+@contextlib.contextmanager
+def linux_desktop():
+    """linux/linux_desktop.py without KDE or D-Bus, also on Windows."""
     names = ("dbus_next", "dbus_next.aio", "linux_desktop")
     real, home = {n: sys.modules.get(n) for n in names}, {k: os.environ.get(k) for k in ("HOME", "USERPROFILE")}
     os.environ.update(HOME=TMP, USERPROFILE=TMP)
@@ -971,6 +1131,21 @@ def test_linux_screen_share_refused():
     sys.path.insert(0, os.path.join(ROOT, "linux"))
     try:
         import linux_desktop as ld
+        yield ld
+    finally:
+        sys.path.remove(os.path.join(ROOT, "linux"))
+        for d, was in ((sys.modules, real), (os.environ, home)):
+            for k, v in was.items():
+                if v is None:
+                    d.pop(k, None)
+                else:
+                    d[k] = v
+
+
+def test_linux_screen_share_refused():
+    """Cancel in KDE's popup: the next connection asks again instead of crashing.
+    The Desktop button uses KDE's own command; as keys only if that fails."""
+    with linux_desktop() as ld:
         answers = [RuntimeError("cancelled"), RuntimeError("cancelled"), 5]
 
         def start(self):
@@ -1001,14 +1176,50 @@ def test_linux_screen_share_refused():
         assert calls[0][3:] == ("invokeShortcut", "s", ["Show Desktop"]) and not keys, (calls, keys)
         ld.send_chord([0x5B, 0x44])
         assert keys == [(125, True), (32, True), (32, False), (125, False)], keys
-    finally:
-        sys.path.remove(os.path.join(ROOT, "linux"))
-        for d, was in ((sys.modules, real), (os.environ, home)):
-            for k, v in was.items():
-                if v is None:
-                    d.pop(k, None)
-                else:
-                    d[k] = v
+
+
+def test_linux_screen_share_ends():
+    """KDE ends the share while streaming: the connection ends (the 3DS then reconnects), no frozen picture."""
+    import io
+    with linux_desktop() as ld:
+        src = object.__new__(ld.PortalSource)
+        src.w, src.h, src.count, src.seen, src.ended = 2, 1, 0, 0, None
+        src.proc = types.SimpleNamespace(stdout=io.BytesIO(b"\1" * 6))
+        src.last = None
+        src._read(types.SimpleNamespace(stdout=io.BytesIO()))  # an earlier try that ended doesn't count
+        assert src.grab() is None
+        src._read(src.proc)
+        try:
+            src.grab()
+        except RuntimeError:
+            return
+        raise AssertionError("still shows the old picture")
+
+
+def test_linux_volume():
+    """Vol + stops at 100%, and Mute treats every browser stream the same way."""
+    with linux_desktop() as ld:
+        cmds, streams = [], []
+
+        def run(cmd, **k):
+            if "list" in cmd:
+                return types.SimpleNamespace(stdout=json.dumps(streams))
+            cmds.append(cmd[1:])
+        ld.subprocess = types.SimpleNamespace(run=run)
+        m = object.__new__(ld.MediaService)
+        m.log = lambda *a: None
+
+        def tab(i, percent, mute):
+            return {"index": i, "mute": mute, "volume": {"left": {"value_percent": f"{percent}%"}},
+                    "properties": {"application.name": "Firefox"}}
+        for percent, want in ((50, "+5%"), (97, "+3%"), (100, "+0%"), (130, "+0%")):
+            streams[:], cmds[:] = [tab(1, percent, False)], []
+            m._volume("up")
+            assert cmds == [["set-sink-input-volume", "1", want]], (percent, cmds)
+        for mutes, want in (((True, False), "1"), ((False, False), "1"), ((True, True), "0")):
+            streams[:], cmds[:] = [tab(i, 50, on) for i, on in enumerate(mutes)], []
+            m._volume("mute")
+            assert cmds == [["set-sink-input-mute", str(i), want] for i in (0, 1)], (mutes, cmds)
 
 
 def test_admin_only_pc():
@@ -1041,6 +1252,30 @@ def test_admin_only_pc():
         except SystemExit:
             pass
         assert did == want, (drop, did)
+
+
+def test_restart_as_normal_user():
+    """Started as admin, the installed app comes back through its shortcut (that names the right Python)."""
+    if not host.IS_WIN:
+        return "Windows only"
+    ld = importlib.machinery.SourceFileLoader("tray3", os.path.join(HOST, "3DS Monitor.pyw"))
+    tray = importlib.util.module_from_spec(importlib.util.spec_from_loader("tray3", ld))
+    ld.exec_module(tray)
+    ran = []
+    tray.subprocess = types.SimpleNamespace(Popen=ran.append)
+    menu = os.path.join(TMP, "Microsoft", "Windows", "Start Menu", "Programs")
+    os.makedirs(menu, exist_ok=True)
+    lnk = os.path.join(menu, "Pocket Monitor.lnk")
+    open(lnk, "w").close()
+    dest = os.path.join(TMP, "inst")
+    for exe, want in ((os.path.join(dest, "venv", "Scripts", "pythonw.exe"), lnk),
+                      (r"C:\py\pythonw.exe", os.path.join(dest, "app", "3DS Monitor.pyw"))):  # from source
+        tray.HERE, tray.sys = os.path.join(dest, "app"), types.SimpleNamespace(executable=exe)
+        tray.__file__ = os.path.join(dest, "app", "3DS Monitor.pyw")
+        ran.clear()
+        tray.relaunch_unelevated()
+        assert ran == [["explorer.exe", want]], ran
+    os.remove(lnk)
 
 
 def test_autostart_repair():

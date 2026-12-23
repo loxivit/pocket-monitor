@@ -1,7 +1,5 @@
 ![Pocket Monitor: your 3DS as a real second monitor and stream deck](art/readme-header.png)
 
-<!-- Demo video goes here, above everything else. -->
-
 Pocket Monitor turns a 3DS into a real extra monitor for your PC. The top screen is a true extended display, so you can
 drag windows onto it. The bottom screen is a touchpad or a stream deck. It works on both New and original models.
 
@@ -76,17 +74,21 @@ It's nearly always the Wi-Fi between the router and the 3DS. Try these in order:
 As an example, changing the channel in one home cut lost test packets from 4-8% to under 1%, and the video went from about
 19 to 27-30 pictures a second.
 
-**3DS can't find the PC?** Put the PC's IP address in a text file on the SD card: `sdmc:/3ds/3dsmonitor/host.txt`.
+**3DS can't find the PC, or connects to the wrong one?** Put the PC's IP address in a text file on the SD card:
+`sdmc:/3ds/3dsmonitor/host.txt`. Without it, the 3DS takes the first PC it finds that runs Pocket Monitor.
 
 ## Known issues
 - Short hitches now and then, more on weak Wi-Fi. Slight tearing in fast movement, and very fast scenes look blocky.
 - **The stream isn't encrypted.** Pairing stops other devices from controlling your PC, but use it on a network you trust.
 - Rarely, quitting with START crashes the 3DS (seen twice on one New 3DS, in about 40 quits). Hold the power button to turn it
   off, then on again. If it happens to you, please report it with the newest file from `/luma/dumps/` on the SD card.
+- One 3DS at a time. If two are open, they keep disconnecting each other: quit one with START.
 - No sound on the 3DS; audio keeps playing on the PC.
 - Picture-in-Picture works in Firefox only.
 - The click sound on the deck needs the DSP firmware file (`sdmc:/3ds/dspfirm.cdc`). Without it, presses are silent.
 - Linux: only KDE Plasma, and KDE may ask to share the screen each time the 3DS connects.
+- Linux: Steam's notifications and other older (X11) apps can turn tiny while the 3DS is connected, because KDE scales them for
+  the 3DS screen. In System Settings > Display & Monitor, set "Legacy applications (X11)" to "Scaled by the system".
 
 Something else? [Open an issue](https://github.com/loxivit/pocket-monitor/issues).
 

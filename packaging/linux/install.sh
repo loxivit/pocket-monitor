@@ -18,6 +18,12 @@ if [ ! -x "$APP/boot/bin/uv" ] && ! python3 -c "import ensurepip" 2>/dev/null; t
     exit 1
 fi
 
+while pgrep -u "$(id -u)" -f "$APP/3ds-monitor-linux.py" >/dev/null; do
+    echo " Pocket Monitor is running. Right-click its icon by the clock and choose Quit."
+    echo " (No icon? In another terminal, run:  pkill -f 3ds-monitor-linux.py )"
+    read -r -p " Then press Enter here. " _
+done
+
 mkdir -p "$APP"
 cp -r app/. "$APP/"
 chmod +x "$APP/pwstream"

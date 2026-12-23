@@ -18,6 +18,7 @@ from dbus_next import Variant
 from dbus_next.service import PropertyAccess, ServiceInterface, dbus_property, method, signal
 
 import linux_desktop as LD
+from logfile import VERSION
 
 APP = "Pocket Monitor"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -327,6 +328,7 @@ class Tray:
             sep(),
             mk("Edit stream deck file (advanced)", self.edit_deck),
             mk("Open log", lambda: open_file(LOG_PATH)),
+            mk(f"Version {VERSION}"),
             mk("Quit", self.quit),
         ]
         return {"id": 0, "props": {"children-display": ("s", "submenu")}, "children": items}
@@ -410,6 +412,7 @@ class Tray:
                 try:
                     self.server.start()
                 except OSError as e:
+                    print(f"can't start: {e}", flush=True)
                     self.on_status(f"can't start: {e}")
             else:
                 self.on_status("stopped")

@@ -229,6 +229,16 @@ Each was reproduced before fixing, and has a test unless noted:
   window the keyboard back; that this caused it is likely, not proven. Now it's KDE's own "Show Desktop" command (kglobalaccel),
   with no keys. Keys are only the fallback.
 
+### Two copies on Linux, 22 Dec
+A friend's log had "the server stopped unexpectedly" 42 times: a second copy was open and couldn't get the port, while the first kept
+streaming. The Linux app had no "already running" check, and the installer started the new copy beside the old one. Now a lock
+file (`~/.config/3ds-monitor/lock`) refuses the second copy and the installer waits until the old one is closed.
+
+### Steam's notifications shrink on KDE, 22 Dec
+KWin gives every X11 app the largest scale of all screens (`Workspace::updateXwaylandScale`), so our 240% screen changes Steam on
+every screen. Steam's notifications don't scale themselves, so they come out at 1/2.4 size. Workaround: KDE's "Scaled by the
+system" setting. The app doesn't set it: it changes all of someone's X11 apps, and would stay changed after a crash.
+
 ### Stream deck editor, 21 Dec
 - **A program of its own,** not a window inside the tray app: tkinter leftovers get cleaned up on whichever thread is
   running ("main thread is not in main loop"), which can take down the tray app and the stream. The website editor moved too.
@@ -248,6 +258,21 @@ All have tests. Not tried on the real thing: a laptop on battery, a PC with admi
 - **SELECT uses the calls that don't wait,** because a hung program froze the thread that hears the 3DS.
 - **Linux, Cancel in KDE's popup:** the next connection asks again. The 3DS reconnects by itself, so the popup keeps
   coming back until it's allowed, streaming is turned off, or START is pressed on the 3DS.
+
+**From the audit of 22 Dec:**
+- **The website editor changes only website buttons.** It used to rebuild the whole Sites page, so other buttons there, or
+  a page the user had named `sites`, disappeared.
+- **Titles:** Segoe UI has no Japanese, Korean, Chinese or emoji, so `_readable` picks a Windows font that does. Characters
+  that font lacks, and an emoji in a normal title, are left out: a box looks broken. Linux asks `fc-match`, since every system keeps its fonts elsewhere.
+- **The extra screen is switched off at start** if it's on: after a power cut nobody else does it.
+- **Restarting without admin goes through the Start menu shortcut.** Explorer can't pass arguments, and for a `.pyw` file
+  Windows picks its own Python, without our packages.
+- **`uninstall.bat` asks for admin last,** only for the scheduled tasks. Asked first with another account's password, it
+  cleaned that account's folders. It says `cmd.exe`, because other tools can put a file named `cmd` on the PATH.
+- **Left for 1.1:** two 3DS on one PC keep replacing each other (a fix touches the login code; the README says one at a
+  time), a login in progress survives a settings change, Pull window doesn't check for the desktop, large photos as icons
+  are read again at every redraw.
+- **The .exe build was removed:** it lacked the glass tile and couldn't open the editors.
 
 ## Linux
 Built for the tester's machine: Bazzite 45, KDE Plasma 6.8 on Wayland, NVIDIA, Brave as a Flatpak,

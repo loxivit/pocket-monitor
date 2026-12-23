@@ -25,7 +25,7 @@ WIN = {**LEGAL, "install.bat": "packaging/windows/install.bat",
        "files/3ds/3ds-monitor.3dsx": "client/3ds-monitor.3dsx",
        "files/app/pocket-monitor.ico": "art/pocket-monitor.ico",
        **{f"files/app/{f}": f"host/{f}" for f in
-          SHARED + ["3DS Monitor.pyw", "media.py", "vdd.py", "fake_client.py", "requirements.txt", "run.bat"]}}
+          SHARED + ["3DS Monitor.pyw", "media.py", "vdd.py", "fake_client.py", "requirements.txt"]}}
 
 LINUX = {**LEGAL, "install.sh": "packaging/linux/install.sh",
          "START HERE.txt": "packaging/linux/START HERE.txt",

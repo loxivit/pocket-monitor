@@ -4,7 +4,7 @@
 ```
 python tests/run_tests.py
 ```
-43 tests, about 95 seconds. A fake 3DS really connects, logs in, decodes video and presses things.
+51 tests, about 95 seconds. A fake 3DS really connects, logs in, decodes video and presses things.
 
 | Test | Proves |
 |---|---|
@@ -23,14 +23,18 @@ python tests/run_tests.py
 | `autostart_repair` | "Start with Windows" gets pointed back at the right copy |
 | `admin_only_pc`, `second_copy_is_refused` | With admin prompts off the app opens instead of restarting forever; two copies can't share the port |
 | `looking_for_the_screen_leaks_nothing`, `pulling_a_frozen_window_does_not_block`, `offline_log_stays_short` | Long waits, hung programs and no network do no harm |
-| `bad_deck_entries`, `website_buttons_keep_your_changes`, `late_video_picture` | Hand-edited decks, the website editor, the Now Playing picture |
+| `bad_deck_entries`, `website_buttons_keep_your_changes`, `website_buttons_keep_the_rest`, `late_video_picture` | Hand-edited decks, the website editor, the Now Playing picture |
+| `titles_in_other_alphabets` | Japanese, Korean, Chinese and emoji titles; on Linux, symbols when the fonts are in other folders |
+| `screen_left_on_is_switched_off`, `restart_as_normal_user` | After a power cut the extra screen goes off at the next start; started as admin, the app comes back with its own Python |
+| `uninstaller` | It cleans this user's folders before asking for admin, and says what's left. The real commands are replaced by notes |
+| `linux_volume`, `linux_screen_share_ends` | Volume stops at 100%, Mute treats all tabs alike; a screen share that ends drops the connection instead of freezing (KDE is faked) |
 | `unused_screen_gets_extended` | The app chooses Extend when the 3DS screen is missing, and only then |
 | `driver_installer` | The driver installer up to where admin is needed, for Windows 10 and 11: the right driver, download, fingerprint, settings and their backup. Creating the monitor itself is **not** covered |
 | `deck_editor_buttons`, `deck_editor_window`, `editor_runs_on_its_own` | The deck editor: every button type, clicking, moving, saving, and a crash that stays in the editor |
 | `pin_stays_for_the_other_3ds` | Two 3DS pairing at once |
 | `linux_screen_share_refused` | Cancel in KDE's popup doesn't break the next connection (KDE itself is faked) |
 
-**Status on 22 Dec 2026: 43 of 43 pass on Windows.** On Ubuntu 24.04 (in WSL 1) they pass too, 5 of them skipped as Windows only, and
+**Status on 22 Dec 2026: 44 of 44 pass on Windows** (1 is Linux only). On Ubuntu 24.04 (in WSL 1) they pass too, 8 of them skipped as Windows only, and
 `run_tray.sh` works there. `run_e2e.sh` can't run in WSL 1: PipeWire needs memfd, which it lacks. uv can also fail there
 ("Permission denied" on a rename), a WSL 1 limit too. So that day's screen capture on Linux is still untested. If a test fails on only one system, suspect the test before the app.
 
@@ -84,6 +88,6 @@ Tray > Open log. Every 5 seconds while streaming:
 | Windows installer on a clean PC, including the display driver | Works, 22 Dec, on a second PC (laptop with NVIDIA and AMD graphics), after the driver step was rewritten (see DECISIONS.md). 25-30 fps. The screen first had to be set to Extend by hand; the app does that itself now (tried on the owner's main PC with "PC screen only", not yet with "Duplicate"). Screen on/off also works on battery. After a restart the screen stayed off; fixed, and confirmed there after a real restart. **Not fully checked: uninstall.bat** |
 | Windows 10 | Works on a friend's PC with an original 3DS XL, 22 Dec, once the installer used the older driver there (DECISIONS.md) |
 | **Linux: tray in real Plasma, black-screen retry, window moving, relative mouse** | **Not confirmed** |
-| 60 fps, wide mode, .exe build | Little or no testing |
+| 60 fps, wide mode | Little or no testing |
 
 Move rows up as they're confirmed.

@@ -19,7 +19,7 @@ os.makedirs(CONF, exist_ok=True)
 LOG = os.path.join(CONF, "log.txt")
 
 import host  # noqa: E402
-from logfile import LogFile, scrub  # noqa: E402
+from logfile import VERSION, LogFile, scrub  # noqa: E402
 
 
 def to_file(line):
@@ -55,7 +55,25 @@ def on_device(st):
         pass
 
 
+def only_copy():
+    """False if the app is already running. Two copies fight over the connection."""
+    import fcntl
+    global _lock  # held until this copy closes, however it closes
+    _lock = open(os.path.join(CONF, "lock"), "w")
+    try:
+        fcntl.flock(_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return False
+    except OSError:  # a home folder that can't lock files: start anyway
+        pass
+    return True
+
+
 def main():
+    if not only_copy():
+        notify("Pocket Monitor", "It's already running: look for the 3DS icon in the tray.")
+        sys.exit("Pocket Monitor is already running.")
+    to_file(f"--- Pocket Monitor {VERSION} starting")
     if "--console" not in sys.argv:
         import linux_tray
         host.log_hooks.remove(to_file)  # output itself goes to the log file now

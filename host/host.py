@@ -1618,6 +1618,10 @@ class Server:
                              daemon=True).start()
         if self.cfg["vdd"] == "running":
             self._vdd(True)
+        elif IS_WIN and self.cfg["vdd"] == "connected":
+            import vdd
+            if vdd.is_on():  # left on when the PC lost power: windows would get lost on it
+                self._vdd(False)
         if IS_LINUX and self.media is None:
             try:
                 self.media = LD.MediaService(log, on_change=self._deck_changed)

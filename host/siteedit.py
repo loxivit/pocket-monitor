@@ -5,16 +5,21 @@ Opened from the tray menu: one row per website button with its name and address.
 - "+ Add site" adds more; they live on a "Sites" page (up to 11), reached from a
   "More sites" tile on the More page (it takes Pull window's spot, which the
   3DS SELECT button already does). Removing every extra site puts it back.
+- Everything else on that page stays where it is.
 Saving rewrites deck.json; each button's icon follows its site automatically.
 """
 import urllib.parse
 
-from deck import load_deck, save_deck
+from deck import load_deck
 
 SITES_PAGE = "sites"
 MAX_EXTRA = 11  # 12 tiles on a page, one is Back
 ENTRY = {"label": "More sites", "icon": "@globe", "action": "page:" + SITES_PAGE}
 PULL = {"label": "Pull window", "icon": "@pull", "action": "window:pull"}
+
+
+def _is_site(b):
+    return bool(b) and str(b.get("action", "")).startswith("site:")
 
 
 def site_tiles(cfg):
@@ -24,15 +29,14 @@ def site_tiles(cfg):
         if page == SITES_PAGE:
             continue
         for i, b in enumerate(btns):
-            if b and str(b.get("action", "")).startswith("site:"):
+            if _is_site(b):
                 out.append((page, i, b.get("label", ""), b["action"][5:]))
     return out
 
 
 def extra_sites(cfg):
     """[(label, url)] on the Sites page."""
-    return [(b.get("label", ""), b["action"][5:]) for b in cfg["pages"].get(SITES_PAGE, [])
-            if b and str(b.get("action", "")).startswith("site:")]
+    return [(b.get("label", ""), b["action"][5:]) for b in cfg["pages"].get(SITES_PAGE, []) if _is_site(b)]
 
 
 def normalize(url):
@@ -64,32 +68,42 @@ def _tile(label, url, old=None):
 def apply(cfg, edits, extras=()):
     """edits: [(page, index, label, url)] for existing buttons;
     extras: [(label, url)] for the Sites page. Updates cfg in place. Raises ValueError."""
-    tiles = [(page, i, _tile(label, url, cfg["pages"][page][i])) for page, i, label, url in edits]
-    had = {b["action"][5:]: b for b in cfg["pages"].get(SITES_PAGE, [])
-           if b and str(b.get("action", "")).startswith("site:")}
+    pages = cfg["pages"]
+    tiles = [(page, i, _tile(label, url, pages[page][i])) for page, i, label, url in edits]
+    sites = list(pages.get(SITES_PAGE, []))
+    sites += [None] * (MAX_EXTRA + 1 - len(sites))
+    had = {b["action"][5:]: b for b in sites if _is_site(b)}
     extra = [_tile(label, url, had.get(url)) for label, url in extras if (label.strip() or url.strip())]
-    if len(extra) > MAX_EXTRA:
-        raise ValueError(f"at most {MAX_EXTRA} extra sites")
-    for page, i, t in tiles:  # validate everything first, then change
-        cfg["pages"][page][i].update(t)
-    more = cfg["pages"].get("more", [])
-    entry_at = next((k for k, b in enumerate(more) if b and b.get("action") == ENTRY["action"]), None)
-    if extra:
-        cfg["pages"][SITES_PAGE] = extra + [None] * (MAX_EXTRA - len(extra)) + [
-            {"label": "Back", "icon": "@back", "action": "page:more"}]
-        if entry_at is None and "more" in cfg["pages"]:
-            spot = next((k for k, b in enumerate(more) if b and b.get("action") == "window:pull"), None)
-            if spot is None:
-                spot = next((k for k, b in enumerate(more) if not b), None)
-            if spot is None:
-                raise ValueError("the More page has no free spot for a 'More sites' button")
-            while len(more) <= spot:
-                more.append(None)
-            more[spot] = dict(ENTRY)
-    else:
-        cfg["pages"].pop(SITES_PAGE, None)
-        if entry_at is not None:
-            more[entry_at] = dict(PULL)
+    home = "more" if "more" in pages else cfg.get("start_page") or next(iter(pages))
+    if extra and not sites[-1] and not any(b and str(b.get("action", "")).startswith("page:") for b in sites):
+        sites[-1] = {"label": "Back", "icon": "@back", "action": "page:" + home}
+    mine = [k for k, b in enumerate(sites) if _is_site(b)]
+    spots = mine + [k for k, b in enumerate(sites) if not b]
+    if len(extra) > len(spots):
+        raise ValueError(f"at most {len(spots)} extra sites")
+    for k in mine:
+        sites[k] = None
+    for k, t in zip(spots, extra):
+        sites[k] = t
+    link = None
+    if extra and not any(b and b.get("action") == ENTRY["action"] for btns in pages.values() for b in btns):
+        free = [k for k, b in enumerate(pages[home]) if b and b.get("action") == PULL["action"] and home == "more"]
+        free += [k for k, b in enumerate(pages[home]) if not b]
+        if not free:
+            raise ValueError(f"the '{home}' page has no free spot for a 'More sites' button")
+        link = free[0]
+    # everything is checked now, so change it
+    for page, i, t in tiles:
+        pages[page][i].update(t)
+    if link is not None:
+        pages[home][link] = dict(ENTRY)
+    if extra or any(b and b.get("icon") != "@back" for b in sites):
+        pages[SITES_PAGE] = sites
+    elif mine:  # the last site is gone and only Back is left
+        del pages[SITES_PAGE]
+        for name, btns in pages.items():
+            btns[:] = [(dict(PULL) if name == "more" else None) if b and b.get("action") == ENTRY["action"] else b
+                       for b in btns]
     return cfg
 
 
@@ -97,6 +111,7 @@ def open_dialog(deck_path, on_saved=None):
     """Small window (tkinter) to edit the website buttons. Blocks until closed."""
     import tkinter as tk
     from tkinter import messagebox
+    import deckedit  # here, because it imports this file
 
     cfg = load_deck(deck_path)
     root = tk.Tk()
@@ -139,10 +154,10 @@ def open_dialog(deck_path, on_saved=None):
         try:
             apply(cfg, [(p, i, l.get(), u.get()) for p, i, l, u in fixed],
                   [(l.get(), u.get()) for l, u in extras])
-        except ValueError as e:
+            deckedit.save(deck_path, cfg)  # keeps colours picked on the 3DS meanwhile
+        except (OSError, ValueError) as e:
             messagebox.showerror("Pocket Monitor", str(e), parent=root)
             return
-        save_deck(deck_path, cfg)
         if on_saved:
             on_saved()
         root.destroy()

@@ -32,6 +32,9 @@ WHAT TO EXPECT ON LINUX
   - KDE makes the virtual screen 1920x1080; the app scales it to 240% so text is
     readable on the 3DS. Thin black bars top and bottom are normal.
   - The KDE popup may come back each time the 3DS connects.
+  - Steam's notifications (and other older X11 apps) turn tiny while the 3DS is connected?
+    System Settings -> Display & Monitor -> "Legacy applications (X11)":
+    choose "Scaled by the system". On a main screen that's scaled up, those apps look a bit softer.
   - Buttons open your default browser. Play/pause, seek, now playing and
     browser-only volume work with Brave/Chrome/Firefox. Picture-in-Picture: Firefox only.
   - Right-click the tray icon for settings: streaming on/off, frame rate, battery

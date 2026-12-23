@@ -78,5 +78,5 @@ The PC sends at least one picture a second; the 3DS acknowledges each. If the PC
 for 5 s it drops the connection. The 3DS reconnects by itself.
 
 ## Adding a message
-Pick an unused type (next free: 0x0A PC -> 3DS, 0x1B 3DS -> PC). Add it to `host.py`, `main.c`,
+Pick an unused type (next free: 0x0B PC -> 3DS, 0x1B 3DS -> PC). Add it to `host.py`, `main.c`,
 `fake_client.py` and this file, then add a test to `tests/run_tests.py`.

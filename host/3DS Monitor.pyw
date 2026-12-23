@@ -1,6 +1,6 @@
 """Pocket Monitor tray app: runs the host with no console window.
 
-Double-click this file (it runs with pythonw), or use the .exe from build_exe.bat.
+Double-click this file (it runs with pythonw).
 Settings, log and deck.json live in %APPDATA%\\3DS Monitor.
 """
 import ctypes
@@ -13,9 +13,10 @@ import traceback
 
 APP = "Pocket Monitor"
 KEEP = "3DS Monitor"  # old name of the data folder and startup entry: never rename (loses pairing and settings)
-FROZEN = getattr(sys, "frozen", False)
-HERE = os.path.dirname(sys.executable if FROZEN else os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+from logfile import VERSION, LogFile  # noqa: E402
+
 DATA = os.path.join(os.environ.get("APPDATA", HERE), KEEP)
 os.makedirs(DATA, exist_ok=True)
 SETTINGS_PATH = os.path.join(DATA, "settings.json")
@@ -47,7 +48,6 @@ def open_log():
             os.replace(LOG_PATH, LOG_PATH + ".old")
     except OSError:
         pass
-    from logfile import LogFile
     sys.stdout = sys.stderr = LogFile(LOG_PATH)
 
 
@@ -94,9 +94,7 @@ def can_drop_admin():
 
 
 def launch_command():
-    """How Windows should start this app: the .exe, or pythonw + this script."""
-    if FROZEN:
-        return f'"{sys.executable}"', ""
+    """How Windows should start this app: pythonw + this script."""
     exe = sys.executable
     pyw = os.path.join(os.path.dirname(exe), "pythonw.exe")
     if os.path.exists(pyw):
@@ -125,8 +123,12 @@ def run_elevated(args):
 
 
 def relaunch_unelevated():
-    """Start a normal-user copy via Explorer (which isn't elevated)."""
-    target = sys.executable if FROZEN else os.path.abspath(__file__)
+    """Start a normal-user copy via Explorer (which isn't elevated). The installed app starts by its
+    shortcut: for a .pyw file Windows picks a Python itself, usually one without our packages."""
+    target = os.path.abspath(__file__)
+    shortcut = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows", "Start Menu", "Programs", APP + ".lnk")
+    if sys.executable.lower().startswith(os.path.join(os.path.dirname(HERE), "venv").lower()) and os.path.exists(shortcut):
+        target = shortcut
     subprocess.Popen(["explorer.exe", target])
 
 
@@ -270,6 +272,7 @@ class TrayApp:
                 menu.SEPARATOR,
                 item("Edit stream deck file (advanced)", lambda i, it: self.edit(DECK_PATH)),
                 item("Open log", lambda i, it: self.edit(LOG_PATH)),
+                item(f"Version {VERSION}", None, enabled=False),
                 item("Quit", lambda i, it: self.quit()),
             ))
 
@@ -363,6 +366,7 @@ class TrayApp:
                 try:
                     self.server.start()
                 except OSError as e:
+                    print(f"can't start: {e}", flush=True)
                     self.on_status(f"can't start: {e}")
             else:
                 self.on_status("stopped")
@@ -423,7 +427,7 @@ class TrayApp:
 
 def main():
     open_log()
-    print(f"--- {APP} starting (admin={is_admin()}, frozen={FROZEN})", flush=True)
+    print(f"--- {APP} {VERSION} starting (admin={is_admin()})", flush=True)
     print(f"running from {HERE}", flush=True)
     if "--setup" in sys.argv:  # the elevated one-time setup started below
         admin_setup()

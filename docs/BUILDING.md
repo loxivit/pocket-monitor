@@ -35,11 +35,7 @@ Y pressed, which saves moving the SD card (untested here).
 ## Installer zips
 `python tools/build_zips.py` writes `dist/pocket-monitor-windows.zip` (about 610 KB) and `dist/pocket-monitor-linux.zip`
 (about 560 KB). It takes everything from the project, so never edit files inside a zip. **If you add a new PC file, add
-it to the list at the top of that script.**
-
-## Windows .exe (optional)
-`host\build_exe.bat` uses PyInstaller. Little tested, and it doesn't include `glass_tile.png` yet (the deck would fall
-back to the old flat tiles). The editor windows don't open from the .exe either: `run_editor` needs Python. Add `--add-data "glass_tile.png;."` and check `glass.HERE` when frozen.
+it to the list at the top of that script.** For a new release, raise `VERSION` in `host/logfile.py`.
 
 ## Linux helper program
 `linux/pwstream` is prebuilt (x86-64, built on Ubuntu 24.04). To rebuild, with PipeWire's development files:

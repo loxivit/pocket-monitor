@@ -277,7 +277,7 @@ class PortalSource:
         self.last = np.zeros((self.h, self.w, 3), np.uint8)
         self.count = self.seen = 0
         self.new = True
-        self.proc = None
+        self.proc = self.ended = None
         for attempt in range(1, self.TRIES + 1):
             self._start()
             if self.got_size.wait(self.WAIT_S):
@@ -316,6 +316,7 @@ class PortalSource:
                 self.count += 1
         if proc is self.proc:
             _log("capture: the screen stream ended")
+            self.ended = proc
 
     def _errs(self, proc, got_size):
         for line in proc.stderr:
@@ -335,6 +336,8 @@ class PortalSource:
                 pass
 
     def grab(self):
+        if self.proc and self.ended is self.proc:  # end the session, so the 3DS connects again
+            raise RuntimeError("KDE ended the screen share")
         self.new = self.count != self.seen
         self.seen = self.count
         return self.last
@@ -706,23 +709,24 @@ class MediaService:
         if not ss:
             self.log("media: the browser isn't playing sound, nothing to change")
             return
+        mute = "0" if all(s.get("mute") for s in ss) else "1"
         for s in ss:
             i = str(s["index"])
             if arg == "mute":
-                subprocess.run(["pactl", "set-sink-input-mute", i, "toggle"], timeout=5)
+                subprocess.run(["pactl", "set-sink-input-mute", i, mute], timeout=5)
             else:
-                subprocess.run(["pactl", "set-sink-input-volume", i, "+5%" if arg == "up" else "-5%"], timeout=5)
+                step = f"+{max(0, min(5, 100 - self._percent(s)))}%" if arg == "up" else "-5%"
+                subprocess.run(["pactl", "set-sink-input-volume", i, step], timeout=5)
+
+    @staticmethod
+    def _percent(s):
+        return max([int(str(c.get("value_percent", "0")).rstrip("%")) for c in s.get("volume", {}).values()] or [0])
 
     def _vol_state(self):
         ss = self._streams()
         if not ss:
             return None
-        lv = []
-        for s in ss:
-            v = s.get("volume", {})
-            ch = [int(str(c.get("value_percent", "0")).rstrip("%")) for c in v.values()] or [0]
-            lv.append(max(ch) / 100)
-        return (max(lv), all(s.get("mute") for s in ss))
+        return (max(self._percent(s) for s in ss) / 100, all(s.get("mute") for s in ss))
 
     def _run(self):
         last = 0.0

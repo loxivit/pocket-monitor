@@ -29,9 +29,11 @@ import colorsys
 import json
 import math
 import os
+import subprocess
 import threading
 import time
 import zlib
+from functools import lru_cache
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -91,10 +93,23 @@ SCREEN_LABEL = {"auto": "Auto", "3ds": "3DS", "main": "Main"}
 
 _FONT_DIRS = [os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"),
               "/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/TTF"]
+# for titles in other alphabets
+OTHER_FONTS = ("YuGothB.ttc", "malgunbd.ttf", "msyhbd.ttc", "seguiemj.ttf")
 LABEL_FONTS = ["segoeuib.ttf", "seguisb.ttf", "DejaVuSans-Bold.ttf"]
 TEXT_FONTS = ["segoeui.ttf", "DejaVuSans.ttf"]
 SYMBOL_FONTS = ["seguisym.ttf", "seguiemj.ttf", "segoeui.ttf", "DejaVuSans.ttf"]
 _font_cache = {}
+
+
+@lru_cache(maxsize=256)
+def _linux_font(text):
+    """The file fontconfig picks for these characters: every system keeps its fonts elsewhere."""
+    chars = " ".join(f"{ord(c):x}" for c in sorted(set(text)))
+    try:
+        return subprocess.run(["fc-match", "-f", "%{file}", f"sans:bold:color=false:charset={chars}"],
+                              capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
 
 
 def _fonts(names, size):
@@ -104,9 +119,14 @@ def _fonts(names, size):
         for n in names:
             for d in _FONT_DIRS:
                 p = os.path.join(d, n)
-                if os.path.exists(p):
-                    found.append(ImageFont.truetype(p, size))
-                    break
+                if os.path.isfile(p):
+                    try:
+                        found.append(ImageFont.truetype(p, size))
+                        break
+                    except OSError:  # e.g. an emoji font made of fixed-size pictures
+                        pass
+        if not found and os.name != "nt" and _linux_font("A") not in names:
+            found = _fonts((_linux_font("A"),), size)
         _font_cache[key] = found or [ImageFont.load_default(size)]
     return _font_cache[key]
 
@@ -124,7 +144,32 @@ def _has_glyph(f, ch):
         return False
 
 
+def symbol_font(ch, size):
+    """A font that has this symbol, or None."""
+    names = SYMBOL_FONTS if os.name == "nt" else SYMBOL_FONTS + [_linux_font(ch)]
+    return next((f for f in _fonts(names, size) if _has_glyph(f, ch)), None)
+
+
+@lru_cache(maxsize=256)
+def _readable(names, text):
+    """(font names, text): our usual font, or for other alphabets one that can draw most of the text,
+    and the text without what it can't draw. Text no font can draw at all is left as it is."""
+    def drawn(n):
+        f = font(n, 8)
+        return "".join(c for c in text if c.isspace() or c not in "\ufe0f\u200d" and _has_glyph(f, c))  # emoji joiners
+    best, shown = names, drawn(names)
+    missing = "".join(c for c in text if c not in shown)
+    if any(c.isalnum() for c in missing) or not shown.strip():  # not for an emoji in a normal title
+        others = OTHER_FONTS if os.name == "nt" else (_linux_font(missing),)
+        for n in others:
+            t = drawn((n,) + names)
+            if len(t) > len(shown):
+                best, shown = (n,) + names, t
+    return best, " ".join(shown.split()) or text
+
+
 def fit_text(d, text, names, px, minpx, maxw):
+    names, text = _readable(tuple(names), text)
     for sz in np.arange(px, minpx - 0.01, -0.5):
         f = font(names, float(sz))
         if d.textlength(text, font=f) <= maxw:
@@ -590,7 +635,7 @@ class Deck:
             img.alpha_composite(sh, (int(cx - s / 2) - pad, int(cy - s / 2) - pad))
             img.alpha_composite(plate, (int(cx - s / 2), int(cy - s / 2)))
         elif icon:
-            f = next((f for f in _fonts(SYMBOL_FONTS, int(24 * u)) if _has_glyph(f, icon)), None)
+            f = symbol_font(icon, int(24 * u))
             if f:
                 d.text((cx, cy), icon, font=f, fill=WHITE, anchor="mm")
 
@@ -616,7 +661,8 @@ class Deck:
             img.alpha_composite(rim, (x0, y0))
         title = info.get("title") or ""
         if title:
-            f = font(LABEL_FONTS, 7.5)
+            names, title = _readable(tuple(LABEL_FONTS), title)
+            f = font(names, 7.5)
             for k, line in enumerate(wrap2(d, title, f, w - 8 * u)):
                 d.text((x0 + 4 * u, y0 + 5 * u + k * 9.5 * u), line, font=f, fill=WHITE)
             if not info.get("playing"):  # small pause badge
@@ -631,7 +677,7 @@ class Deck:
         level, muted = vol if vol else (None, False)
         d.rounded_rectangle((bx0, by, bx1, by + 4 * u), 2 * u, fill=(0, 0, 0, 110))
         if level is not None:
-            fill_to = bx0 + (bx1 - bx0) * (0 if muted else level)
+            fill_to = bx0 + (bx1 - bx0) * (0 if muted else min(1, level))
             if fill_to > bx0 + 2 * u:
                 d.rounded_rectangle((bx0, by, fill_to, by + 4 * u), 2 * u, fill=WHITE)
             d.text((bx1, by - 2 * u), "muted" if muted else f"{round(level * 100)}%",
@@ -688,8 +734,8 @@ class Deck:
             img.alpha_composite(glass.glass_tile(tw, th, glass.mix(c1, c2, 0.3), P(8)), (tx0, ty0))
             ICONS["music"](d, tx0 + tw / 2, ty0 + th / 2, u)
         # title / artist / volume
-        title = info.get("title") or "Nothing playing"
-        f = font(LABEL_FONTS, 9)
+        names, title = _readable(tuple(LABEL_FONTS), info.get("title") or "Nothing playing")
+        f = font(names, 9)
         lines = wrap2(d, title, f, P(168))
         for k, line in enumerate(lines):
             d.text((P(144), P(10) + k * P(12)), line, font=f, fill=WHITE)
