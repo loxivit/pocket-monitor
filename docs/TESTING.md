@@ -86,8 +86,10 @@ Tray > Open log. Every 5 seconds while streaming:
 | Autostart repair on real Windows | Works: switched to the installed copy on the owner's PC, 22 Dec |
 | Capture recovery after Win+L; display on and off with the connection | Confirmed, 21 Dec |
 | Windows installer on a clean PC, including the display driver | Works, 22 Dec, on a second PC (laptop with NVIDIA and AMD graphics), after the driver step was rewritten (see DECISIONS.md). 25-30 fps. The screen first had to be set to Extend by hand; the app does that itself now (tried on the owner's main PC with "PC screen only", not yet with "Duplicate"). Screen on/off also works on battery. After a restart the screen stayed off; fixed, and confirmed there after a real restart. **Not fully checked: uninstall.bat** |
-| Windows 10 | Works on a friend's PC with an original 3DS XL, 22 Dec, once the installer used the older driver there (DECISIONS.md) |
+| Windows 10 | Works on a friend's PC with an original 3DS XL, 22 Dec, once the installer used the older driver there (DECISIONS.md). Reported fixed there, 23 Dec: green strips, missing mouse pointer, YouTube on the wrong screen, Desktop pressed twice |
 | **Linux: tray in real Plasma, black-screen retry, window moving, relative mouse** | **Not confirmed** |
+| Linux: a key repeating after the Desktop button, tiny Steam notifications (KDE setting) | Reported fixed on the tester's PC, 23 Dec |
+| Version 1.0.0, an hour of video on the owner's New 3DS | 39 min near-perfect in one spot (longest delay 0.28 s, 25 fps), 22 min in a weaker spot (6% of 5 s stretches over 0.5 s, longest 1.0 s), 23 Dec |
 | 60 fps, wide mode | Little or no testing |
 
 Move rows up as they're confirmed.

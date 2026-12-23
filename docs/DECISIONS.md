@@ -234,6 +234,9 @@ A friend's log had "the server stopped unexpectedly" 42 times: a second copy was
 streaming. The Linux app had no "already running" check, and the installer started the new copy beside the old one. Now a lock
 file (`~/.config/3ds-monitor/lock`) refuses the second copy and the installer waits until the old one is closed.
 
+The fixes above for friends' PCs (Windows 10 pointer and YouTube, the Desktop button on both systems) and the Steam setting below were
+reported working on their PCs on 23 Dec.
+
 ### Steam's notifications shrink on KDE, 22 Dec
 KWin gives every X11 app the largest scale of all screens (`Workspace::updateXwaylandScale`), so our 240% screen changes Steam on
 every screen. Steam's notifications don't scale themselves, so they come out at 1/2.4 size. Workaround: KDE's "Scaled by the
